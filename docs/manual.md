@@ -55,6 +55,7 @@ No ready-made firmware is distributed: it would contain Elektron's OS. You build
 - **The mod files** (`.elemod`), or build them yourself ([2.8](#28-build-the-elemod-files-from-source)):
   - **core-ar2 0.34 or later** and **smpl-machines 0.6 or later**, from [elekloader's releases](https://github.com/elekloader/elekloader/releases) or the Mod Shop.
   - **temposlice 1.0**, from [this repository's releases](https://github.com/Iced-Cream/rytm2-temposlice/releases).
+  - **If a release isn't there:** if one of these versions isn't published yet, build all three from source ([2.8](#28-build-the-elemod-files-from-source)).
 - **Elektron Transfer**, to send the OS to the unit.
 
 ### 2.2 Before you flash
@@ -120,7 +121,7 @@ Projects saved while running stock OS lose TempoSlice's data ([13](#13-what-is-s
 
 ### 2.8 Build the .elemod files from source
 
-You can build TempoSlice's `.elemod`, and the core and smpl-machines it is built against, from this repository instead of downloading them.
+You can build TempoSlice's `.elemod`, and the core and smpl-machines it is built against, from this repository instead of downloading them. Do this if any of the three isn't available as a release.
 
 You need:
 
