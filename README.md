@@ -8,7 +8,7 @@ TempoSlice is an elekloader mod for the Elektron Analog Rytm MKII. It adds TEMPO
 - **Lock any slice:** **SLC** and **LEN** are ordinary parameters, so they take parameter locks, slides, scenes, performances, the LFO and MIDI CC.
 - **Slice editor:** a full-screen editor with tempo detection, bar alignment and slice preview.
 - **Print:** writes the slices onto a track as locked trigs, or onto a **EUCLIDEAN MODE** track's pulses.
-- **Varispeed:** pitch and length follow the tempo, so slices keep filling their steps when you change it.
+- **Varispeed mode:** pitch and length follow the tempo, so slices keep filling their steps when you change it.
 
 Version 1.0. Needs Analog Rytm MKII OS 1.74, core-ar2 0.34 or later and smpl-machines 0.6 or later.
 
