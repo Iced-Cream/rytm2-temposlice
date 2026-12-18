@@ -1,0 +1,5 @@
+# elekloader to build against: repo and branch (tools/build.sh).
+# Upstream main carries everything TempoSlice needs: core-ar2 0.34 or later
+# (the sample services) and smpl-machines 0.6 or later.
+repo https://github.com/elekloader/elekloader
+branch main

@@ -1,0 +1,366 @@
+{
+ "id": "temposlice",
+ "version": "1.0",
+ "title": "TempoSlice",
+ "category": "Sampling",
+ "license": "GPL-2.0-or-later",
+ "author": "Iced-Cream",
+ "description": "TempoSlice: TEMPO SLC, a sample machine for the Analog Rytm MKII that cuts a sample into equal slices on a tempo grid. SLC (DATA ENTRY E) picks the slice and LEN (DATA ENTRY F) how many play and which way; both take parameter locks. LOP loops the played span. A full-screen slice editor sets TEMPO, DIV, STRT and END, with DETECT (tempo detection), ALIGN (whole bars), SAVE, PRINT and slice preview. The TEMPOSLICE row in the sound setup menu opens SLICE EDITOR and AUTO-DETECT. SMPL page 2 shows the played span over the waveform. With FUNC held on SMPL page 1: A toggles varispeed (pitch and length follow the tempo), E opens the editor, F sets the tempo to the sample's saved TEMPO, G prints the slices onto the track. On an EUCLIDEAN MODE track the sample is cut at the euclidean pulses: SLC (shown as EUC) AUTO plays each event's segment, n plays segment n, and PRINT writes one lock per event.",
+ "device": "analog-rytm-mk2",
+ "os": "1.74",
+ "sources": [
+  "src/slice.c",
+  "src/detect.c",
+  "src/table.c",
+  "src/print.c",
+  "src/euclid.c",
+  "src/eumode.c",
+  "src/freeze.c",
+  "src/machine.c",
+  "src/rows.c",
+  "src/rows.s",
+  "src/menu.c",
+  "src/menu.s",
+  "src/editor.c",
+  "src/audition.c",
+  "src/page2.c",
+  "src/varispeed.c",
+  "src/recmode.c",
+  "src/funcwords.c"
+ ],
+ "exports": [],
+ "cflags": [
+  "-Isrc"
+ ],
+ "defsym": {
+  "STRING_INIT": "0x401bcff0",
+  "KEY_HELD": "0x40081c28"
+ },
+ "storage": [
+  {
+   "sym": "gs_tempo",
+   "scope": "project",
+   "bits": 15,
+   "count": 127
+  },
+  {
+   "sym": "gs_div",
+   "scope": "project",
+   "bits": 4,
+   "count": 127
+  },
+  {
+   "sym": "gs_strt",
+   "scope": "project",
+   "bits": 25,
+   "count": 127
+  },
+  {
+   "sym": "gs_end",
+   "scope": "project",
+   "bits": 25,
+   "count": 127
+  },
+  {
+   "sym": "gs_frames",
+   "scope": "project",
+   "bits": 25,
+   "count": 127
+  },
+  {
+   "sym": "gs_detect",
+   "scope": "project",
+   "bytes": 11176,
+   "cold": true
+  },
+  {
+   "sym": "gs_vsp",
+   "scope": "sound",
+   "bits": 1,
+   "inline": false
+  },
+  {
+   "sym": "gs_nodetect",
+   "scope": "global",
+   "bits": 1,
+   "inline": false
+  }
+ ],
+ "pool_ids": {
+  "smpl_machines": 1
+ },
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "gs_machine_tick",
+   "order": 60
+  },
+  {
+   "event": "ev_tick",
+   "fn": "gs_editor_tick",
+   "order": 61
+  },
+  {
+   "event": "ev_draw",
+   "fn": "gs_editor_draw",
+   "order": 90
+  },
+  {
+   "event": "ev_key",
+   "fn": "gs_editor_key",
+   "order": 10
+  },
+  {
+   "event": "ev_enc",
+   "fn": "gs_editor_enc",
+   "order": 10
+  },
+  {
+   "event": "ev_project",
+   "fn": "gs_project",
+   "order": 60
+  },
+  {
+   "event": "ev_sample_slot",
+   "fn": "gs_sample_slot",
+   "order": 60
+  },
+  {
+   "event": "ev_knob_key",
+   "fn": "gs_knob_key",
+   "order": 60
+  },
+  {
+   "event": "ev_euclid_bake",
+   "fn": "gs_euclid_bake",
+   "order": 60
+  },
+  {
+   "event": "ev_tick",
+   "fn": "gs_vsp_tick",
+   "order": 62
+  },
+  {
+   "event": "ev_leds",
+   "fn": "gs_editor_leds",
+   "order": 60
+  }
+ ],
+ "contribute": [
+  {
+   "to": "smpl_machines",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_machine",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "smpl_groups",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_group",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "smpl_tempo_srcs",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:ts_slot_tempo",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_sound_rows",
+   "order": 60,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_row_menu",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_page_fns",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_page2_fn",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_sample_marks",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_page2_marks",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_sample_overdraw",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_page2_draw",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_faces",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_vsp_faces",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_faces",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_eu_faces",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_draws",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_vsp_knob_draw",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_overdraws",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_vsp_overdraw",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_sample_ranges",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_page2_range",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_faces",
+   "order": 30,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_fw_faces",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 30,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_fw_params",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_draws",
+   "order": 30,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_fw_knob_draw",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_knob_overdraws",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:gs_fw_overdraw",
+     0
+    ]
+   ]
+  }
+ ],
+ "resources": {
+  "core": "0.34"
+ },
+ "requires": [
+  "core",
+  "smpl-machines"
+ ]
+}

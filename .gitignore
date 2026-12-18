@@ -1,0 +1,9 @@
+# Never commit firmware or anything built from it (publishing rules).
+*.syx
+*.bin
+*.elemod
+*.lock.json
+out/
+build/
+tests/host_test
+.elekloader/
