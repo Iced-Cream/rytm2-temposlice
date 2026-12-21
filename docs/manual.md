@@ -300,7 +300,7 @@ Four knobs have an action when pressed with **[FUNC]** held. All four work on SM
 The sound setup menu has a **TEMPOSLICE** row below **SMPL MACH**, on every sound. It opens a submenu, the TMPOSLICE menu, with two rows:
 
 1. **SLICE EDITOR:** opens the editor on the sound's **SMP** slot. With no sample it shows "NO SAMPLE / LOADED TO SOUND".
-2. **AUTO-DETECT:** a checkbox, ticked by default. When ticked, opening the editor on a sample with no kept **DETECT** list runs **DETECT** at once. It sets **TEMPO** only when the sample has no saved entry and no tempo of its own; a saved sample, or one whose tempo another mod set ([13](#13-what-is-stored-and-where)), keeps its **TEMPO** and just gets the list. The tick is saved per GLOBAL slot.
+2. **AUTO-DETECT:** a checkbox, ticked by default. When ticked, opening the editor on a sample that has no tempo yet and no kept **DETECT** list runs **DETECT** at once and sets **TEMPO** to its top pick. A sample with a tempo (a saved entry's, or one another mod set, [13](#13-what-is-stored-and-where)) opens on that **TEMPO** and **DETECT** doesn't run: press **[UP]** in the editor to run it. The tick is saved per GLOBAL slot.
 
 ---
 
