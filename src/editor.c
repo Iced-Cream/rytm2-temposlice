@@ -293,11 +293,17 @@ static int saved(void)
     return ed.printed != 0 && !unsaved();
 }
 
+/* a slot with no entry whose sample has a tempo in smpl_tempo (another
+ * mod set it, 1.1): the editor opens on that TEMPO, as on a saved one, and
+ * AUTO-DETECT only builds the list (sample tempo store design, Proposal 5) */
+static int known_tempo;
+
 static void load_slot(int slot)
 {
-    uint32_t e = gs_table_find(slot);
+    uint32_t e = gs_table_find(slot), t = e ? 0 : gs_table_tempo(slot);
     ed.slot = slot;
-    ed.tempo = e ? GS_ENTRY_TEMPO(e) : GS_TEMPO_DEFAULT;
+    known_tempo = t != 0;
+    ed.tempo = e ? GS_ENTRY_TEMPO(e) : t ? gs_tempo_clamp((int32_t)t) : GS_TEMPO_DEFAULT;
     ed.div = e ? gs_div_near(GS_ENTRY_DIV(e)) : GS_DIV_DEFAULT;   /* a dropped division: the nearest kept */
     ed.printed = e;
     if (!e || !gs_table_range(slot, &ed.p_strt, &ed.p_end))
@@ -373,11 +379,11 @@ void gs_editor_open_at(int slot)
     if (!gs_auto_detect())
         return;
     if (ed.flip) {
-        if (!ed.printed)
+        if (!ed.printed && !known_tempo)
             top_pick();
         return;
     }
-    det_keep_tempo = ed.printed != 0;
+    det_keep_tempo = ed.printed != 0 || known_tempo;
     detect();
 }
 

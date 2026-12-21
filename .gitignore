@@ -7,3 +7,4 @@ out/
 build/
 tests/host_test
 .elekloader/
+tests/table_test

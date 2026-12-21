@@ -16,8 +16,9 @@ int gs_table_range(int slot, uint32_t *strt, uint32_t *end);   /* 1: STRT, END s
 uint32_t gs_slot_origin(int slot);             /* the entry's STRT, 0 none */
 void gs_rec_close(void);                       /* GRID/STEP RECORDING off for the editor (recmode.c) */
 void gs_rec_restore(void);                     /* and back as it closes */
-uint32_t ts_slot_tempo(int slot);              /* smpl_tempo_srcs' entry (mod.json): TEMPO, 0 none */
-int gs_table_print(int slot, uint32_t tempo, int div, uint32_t strt, uint32_t end);   /* 0, -1 bad; UI task */
+uint32_t gs_table_tempo(int slot);             /* the slot's smpl_tempo, entry or not; 0 none; UI task */
+int gs_table_print(int slot, uint32_t tempo, int div, uint32_t strt, uint32_t end);   /* 0, -1 bad or tempo not kept; UI task */
+void gs_tempo_watch(int32_t slot);             /* smpl_tempo_watch's entry (mod.json) */
 void gs_table_remove(int slot);                /* UI task */
 
 /* the grid for a slot: 0 and *g (its origin STRT) and *a (its frames END);

@@ -1,4 +1,4 @@
-# TempoSlice 1.0 manual
+# TempoSlice 1.1 manual
 
 TempoSlice is a mod for the Analog Rytm MKII. This manual assumes you know the stock Rytm well: the sound setup menu, parameter locks, the SAMPLING menu and the Euclidean sequencer are named without explanation. Everything TempoSlice adds or changes is explained in full.
 
@@ -53,8 +53,8 @@ No ready-made firmware is distributed: it would contain Elektron's OS. You build
 - **An Analog Rytm MKII** (not the MKI).
 - **The stock OS file** `Analog-Rytm_MKII_OS1.74.syx`, exactly as Elektron publishes it on the Analog Rytm MKII downloads page.
 - **The mod files** (`.elemod`), or build them yourself ([2.8](#28-build-the-elemod-files-from-source)):
-  - **core-ar2 0.34 or later** and **smpl-machines 0.6 or later**, from [elekloader's releases](https://github.com/elekloader/elekloader/releases) or the Mod Shop.
-  - **temposlice 1.0**, from [this repository's releases](https://github.com/Iced-Cream/rytm2-temposlice/releases).
+  - **core-ar2 0.34 or later** and **smpl-machines 0.8 or later**, from [elekloader's releases](https://github.com/elekloader/elekloader/releases) or the Mod Shop.
+  - **temposlice 1.1**, from [this repository's releases](https://github.com/Iced-Cream/rytm2-temposlice/releases).
   - **If a release isn't there:** if one of these versions isn't published yet, build all three from source ([2.8](#28-build-the-elemod-files-from-source)).
 - **Elektron Transfer**, to send the OS to the unit.
 
@@ -78,8 +78,8 @@ You need Python 3.9 or newer and a copy of elekloader ([elekloader's INSTALL.md]
 
 ```bash
 python -m elekloader.patch --stock Analog-Rytm_MKII_OS1.74.syx \
-  --mod core-ar2-0.34.elemod --mod smpl-machines-0.6.elemod --mod temposlice-1.0.elemod \
-  --out temposlice.syx --version TS10
+  --mod core-ar2-0.34.elemod --mod smpl-machines-0.8.elemod --mod temposlice-1.1.elemod \
+  --out temposlice.syx --version TS11
 ```
 
 - **Check first:** the same command with `--check` in place of `--out ... --version ...` only checks that the mods combine.
@@ -96,7 +96,7 @@ TELOS is elekloader's on-unit mod store: you flash it once, then send mods to th
 3. **Send the mods.** Close Transfer and Overbridge first, since they hold the USB port, and set the unit's **USB CONFIG** to include MIDI. Send both `smpl-machines` and `temposlice`; TempoSlice needs smpl-machines loaded too. Either:
    - **in the browser:** open the [TELOS view](https://elekloader.github.io/elekloader/#telos) in Chrome or Edge, connect to the Rytm, and drop in both files; or
    - **on the command line:** `pip install git+https://github.com/elekloader/telos`, then
-     `telos unit --device analog-rytm-mk2 add smpl-machines-0.6.elemod temposlice-1.0.elemod`.
+     `telos unit --device analog-rytm-mk2 add smpl-machines-0.8.elemod temposlice-1.1.elemod`.
 4. **Switch them on:** in the SETTINGS > GLOBAL > MODS (TELOS) menu, set both to ON, then **APPLY & RESTART**.
 5. **Check:** after the restart both mods show ON in the MODS menu (an `E` code means it was refused), and TEMPO SLC is in the sample machine list ([3](#3-selecting-the-machine)).
 
@@ -138,7 +138,7 @@ tools/build.sh /path/to/Analog-Rytm_MKII_OS1.74.syx
 ```
 
 - **What it does:** clones elekloader (the repo and branch named in the `ELEKLOADER` file, upstream main) into `.elekloader/`, builds core-ar2, smpl-machines and temposlice into `out/`, lints TempoSlice and checks that the three combine. It prints the sha256 of the TempoSlice `.elemod`.
-- **A firmware file in the same step:** `tools/build.sh /path/to/Analog-Rytm_MKII_OS1.74.syx --patch out/temposlice.syx TS10` also builds `out/temposlice.syx` with TS10 as its version, and keeps `out/analog-rytm-mk2.lock.json` for the next build.
+- **A firmware file in the same step:** `tools/build.sh /path/to/Analog-Rytm_MKII_OS1.74.syx --patch out/temposlice.syx TS11` also builds `out/temposlice.syx` with TS11 as its version, and keeps `out/analog-rytm-mk2.lock.json` for the next build.
 - **Your own elekloader checkout:** set `ELEKLOADER_DIR=/path/to/elekloader` to build against it instead.
 - **Host tests:** `make -C tests test` runs TempoSlice's tests on your computer, with no stock file needed.
 - **Never committed:** your stock file, the `.syx` and the `.elemod` files stay out of the repository.
@@ -300,7 +300,7 @@ Four knobs have an action when pressed with **[FUNC]** held. All four work on SM
 The sound setup menu has a **TEMPOSLICE** row below **SMPL MACH**, on every sound. It opens a submenu, the TMPOSLICE menu, with two rows:
 
 1. **SLICE EDITOR:** opens the editor on the sound's **SMP** slot. With no sample it shows "NO SAMPLE / LOADED TO SOUND".
-2. **AUTO-DETECT:** a checkbox, ticked by default. When ticked, opening the editor on a sample with no kept **DETECT** list runs **DETECT** at once. It sets **TEMPO** only when the sample has no saved entry; a saved sample keeps its **TEMPO** and just gets the list. The tick is saved per GLOBAL slot.
+2. **AUTO-DETECT:** a checkbox, ticked by default. When ticked, opening the editor on a sample with no kept **DETECT** list runs **DETECT** at once. It sets **TEMPO** only when the sample has no saved entry and no tempo of its own; a saved sample, or one whose tempo another mod set ([13](#13-what-is-stored-and-where)), keeps its **TEMPO** and just gets the list. The tick is saved per GLOBAL slot.
 
 ---
 
@@ -468,13 +468,19 @@ On the SMPL page, **[FUNC]** + pressing ***DATA ENTRY G*** runs **PRINT** from t
 
 | Data | Kept per | Notes |
 |---|---|---|
-| Saved entry: **TEMPO**, **DIV**, **STRT**, **END** | Project sample slot | Also keeps the sample's length as a check |
+| **TEMPO** | Project sample slot | Kept by smpl-machines as the sample's tempo, shared with other mods |
+| Saved entry: **DIV**, **STRT**, **END** | Project sample slot | Also keeps the sample's length as a check |
 | **DETECT** list | Project sample slot | Saved with the project |
 | Machine choice and varispeed | Sound | Saved with the kit |
 | **AUTO-DETECT** tick | GLOBAL slot | Each GLOBAL slot has its own |
 
+- **The tempo is shared.** smpl-machines keeps one tempo per sample slot, and TempoSlice saves its **TEMPO** there, so other sample machines can read it. Another mod can also set it: the saved entry then follows the new tempo. A sample whose tempo another mod set, with no saved entry of TempoSlice's, still plays as one slice, and the slice editor opens on that tempo.
 - **Slices belong to the sample slot,** not the sound. Every sound that plays the slot shares them. +Drive samples are covered once loaded into a slot.
 - **Removing slices:** a slot that is cleared or gets a different sample loses its entry. There is no separate un-slice action.
 - **Printed patterns** are ordinary trigs and **SLC** locks, stored by stock.
 - **Not in dumps:** TempoSlice's data is kept by the mod, beside the project. It does not travel in SysEx or Transfer dumps or the +Drive sound library, and a project saved on stock OS loses it.
 - **Samples changed outside TempoSlice:** a slot changed while running stock OS, or a build without TempoSlice, keeps its old entry if the new sample has the same length.
+
+### 13.1 Projects saved with TempoSlice 1.0
+
+TempoSlice 1.0 kept the **TEMPO** itself. TempoSlice 1.1 copies it into smpl-machines' tempo when a project loads, for each sample whose 1.0 entry still matches it and that has no tempo there yet. Nothing else changes: the project is not marked as changed, and 1.0's copy stays in the project. Save the project once to keep the copied tempos; until then the copy is simply made again at each load. A later version stops reading 1.0's copy.

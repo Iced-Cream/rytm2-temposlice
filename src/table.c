@@ -1,16 +1,25 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* TempoSlice: the slice table (design doc, "Storage"; decided 2026-12-08).
- * One entry per project sample slot, by slot, in the project's extension
- * record (core-ar2 0.28): five array fields of 127 elements, element
+ * One entry per project sample slot, by slot. The TEMPO is the slot's tempo
+ * in smpl-machines' table (smpl_tempo, sample scope, 0.8; requested in
+ * mod.json's storage_requests), read with smpl_slot_tempo and written with
+ * smpl_slot_tempo_set, so other mods share it (sample tempo store design,
+ * decided 2026-12-21). The rest is TempoSlice's own, in the project's
+ * extension record (core-ar2 0.28): array fields of 127 elements, element
  * slot - 1:
- *   gs_tempo   15 bits  stock's tempo units (1/120 BPM) less 3600 (30.0 BPM)
  *   gs_div      4 bits  0..6 straight 1/1..1/64, 7..13 triplet
  *   gs_strt    25 bits  STRT, the first frame slice 1 plays
  *   gs_end     25 bits  END, the frame playback stops at
  *   gs_frames  25 bits  the slot's frame count when saved; 0 no entry
+ *   gs_tempo   15 bits  TempoSlice 1.0's TEMPO, less 3600 (30.0 BPM): read
+ *                       only, never written or cleared; copied into
+ *                       smpl_tempo at a project load (migrate below), and
+ *                       dropped in a later version
  * An entry whose frame count is not its slot's (another file, a stock-OS
  * edit) is ignored. A RAM mirror serves the audio side and the UI; it is
- * read again at every project load and written through on every change.
+ * read again at every project load and written through on every change;
+ * its TEMPO also again whenever a mod sets the slot's tempo
+ * (smpl_tempo_watch).
  * A slot that gets another file, or is cleared, loses its entry
  * (ev_sample_slot). */
 #include <stdint.h>
@@ -19,36 +28,67 @@
 #include "analog-rytm-mk2/smpl.h"
 #include "temposlice.h"
 
+#define GS_LEGACY_TEMPO_MAX 0x7fffu      /* gs_tempo's 15 bits */
+
 STORE_FIELD(gs_tempo); STORE_FIELD(gs_div); STORE_FIELD(gs_strt);
 STORE_FIELD(gs_end); STORE_FIELD(gs_frames);
 
 static struct {
     uint32_t frames, strt, end;
-    uint16_t tempo;                     /* less GS_TEMPO_BASE */
+    uint16_t tempo;                     /* smpl_tempo's, 1/120 BPM; 0 none */
     uint8_t div;
 } tab[128];
 
+static uint16_t legacy[128];            /* gs_tempo as loaded, less GS_TEMPO_BASE */
+static uint8_t migrate[128];            /* a 1.0 TEMPO may be copied once the slot's audio is there */
+static int migrate_any;
+
 static void mark(int slot);
+
+/* smpl_tempo's value for the slot, kept only when in TempoSlice's range */
+static uint16_t shared_tempo(int slot)
+{
+    uint32_t t = smpl_slot_tempo(slot);
+    return t >= GS_TEMPO_BASE && t <= GS_TEMPO_MAX ? (uint16_t)t : 0;
+}
 
 static void load(void)
 {
     unsigned i;
+    migrate_any = 0;
     for (i = 1; i <= 127; i++) {
         tab[i].frames = core_store_get_at(STORE(gs_frames), 0, 0, i - 1);
         tab[i].strt = core_store_get_at(STORE(gs_strt), 0, 0, i - 1);
         tab[i].end = core_store_get_at(STORE(gs_end), 0, 0, i - 1);
-        tab[i].tempo = (uint16_t)core_store_get_at(STORE(gs_tempo), 0, 0, i - 1);
+        tab[i].tempo = shared_tempo((int)i);
         tab[i].div = (uint8_t)core_store_get_at(STORE(gs_div), 0, 0, i - 1);
+        legacy[i] = (uint16_t)core_store_get_at(STORE(gs_tempo), 0, 0, i - 1);
+        migrate[i] = tab[i].frames != 0;
+        migrate_any |= migrate[i];
     }
 }
 
-/* the slot's entry is in use: saved for the frames the slot holds now,
- * with a division, a tempo and STRT < END within them */
-static int valid(int slot, uint32_t frames)
+/* DIV, STRT and END saved for the frames the slot holds now: a division,
+ * and STRT < END within them */
+static int own_ok(int slot, uint32_t frames)
 {
     return tab[slot].frames && tab[slot].frames == frames && tab[slot].div < GS_DIVS &&
-           tab[slot].tempo + GS_TEMPO_BASE <= GS_TEMPO_MAX &&
            tab[slot].strt < tab[slot].end && tab[slot].end <= frames;
+}
+
+/* the slot's entry is in use: its own part as above, and a TEMPO in
+ * smpl_tempo */
+static int valid(int slot, uint32_t frames)
+{
+    return own_ok(slot, frames) && tab[slot].tempo;
+}
+
+/* the slot's entry as TempoSlice 1.0 saved it: 1.0's valid(), with the
+ * TEMPO from gs_tempo */
+static int legacy_valid(int slot, uint32_t frames)
+{
+    return own_ok(slot, frames) && legacy[slot] <= GS_LEGACY_TEMPO_MAX &&
+           legacy[slot] + GS_TEMPO_BASE <= GS_TEMPO_MAX;
 }
 
 static int entry_ok(int slot)
@@ -62,7 +102,7 @@ uint32_t gs_table_find(int slot)
 {
     if (!entry_ok(slot))
         return 0;
-    return GS_ENTRY(slot, tab[slot].tempo + GS_TEMPO_BASE, tab[slot].div);
+    return GS_ENTRY(slot, tab[slot].tempo, tab[slot].div);
 }
 
 int gs_table_range(int slot, uint32_t *strt, uint32_t *end)
@@ -74,13 +114,12 @@ int gs_table_range(int slot, uint32_t *strt, uint32_t *end)
     return 1;
 }
 
-/* the slot's saved TEMPO in
- * stock's 1/120 BPM units, 0 with no valid entry. It is TempoSlice's entry
- * in smpl-machines' smpl_tempo_srcs (mod.json), so other mods get it from
- * smpl_slot_tempo (decided 2026-12-14); a lookup only */
-uint32_t ts_slot_tempo(int slot)
+/* the slot's tempo in smpl_tempo (1/120 BPM), with or without an entry of
+ * TempoSlice's (another mod may have set it); 0 none. The editor opens on
+ * it on a slot with no entry. UI task */
+uint32_t gs_table_tempo(int slot)
 {
-    return entry_ok(slot) ? (uint32_t)tab[slot].tempo + GS_TEMPO_BASE : 0;
+    return slot >= 1 && slot <= 127 ? tab[slot].tempo : 0;
 }
 
 uint32_t gs_slot_origin(int slot)
@@ -111,27 +150,37 @@ static void edited(void)
         core_project_edited();
 }
 
-static void put(int slot, uint32_t frames, uint32_t strt, uint32_t end, uint32_t tempo, int div)
+/* a save (frames set): the TEMPO into smpl_tempo first, DIV, STRT and END,
+ * frames last. A removal (frames 0): frames first, and the TEMPO left to
+ * smpl_tempo, which the core resets itself when the slot gets another
+ * sample or is cleared (sample scope). An interrupted write leaves the entry
+ * whole or ignored. gs_tempo is never written. -1: smpl_tempo refused the
+ * TEMPO (not kept in this build), nothing written */
+static int put(int slot, uint32_t frames, uint32_t strt, uint32_t end, uint32_t tempo, int div)
 {
     unsigned e = (unsigned)slot - 1;
-    /* frames last on a save and first on a removal: an interrupted write
-     * leaves the entry whole or ignored */
-    if (!frames)
+    uint32_t was = tab[slot].frames;
+    tab[slot].frames = 0;               /* the audio side sees no half entry */
+    if (!frames) {
         core_store_set_at(STORE(gs_frames), 0, 0, e, 0);
-    core_store_set_at(STORE(gs_tempo), 0, 0, e, tempo);
+    } else if (smpl_slot_tempo_set(slot, tempo) != 0) {
+        tab[slot].frames = was;         /* the entry as it was */
+        return -1;
+    }                                   /* the watch has read the tempo back (gs_tempo_watch) */
     core_store_set_at(STORE(gs_div), 0, 0, e, (unsigned)div);
     core_store_set_at(STORE(gs_strt), 0, 0, e, strt);
     core_store_set_at(STORE(gs_end), 0, 0, e, end);
     if (frames)
         core_store_set_at(STORE(gs_frames), 0, 0, e, frames);
-    tab[slot].frames = 0;               /* the audio side sees no half entry */
+    migrate[slot] = 0;                  /* a 1.1 entry is never overwritten by 1.0's */
     tab[slot].strt = strt;
     tab[slot].end = end;
-    tab[slot].tempo = (uint16_t)tempo;
+    tab[slot].tempo = shared_tempo(slot);
     tab[slot].div = (uint8_t)div;
     tab[slot].frames = frames;
     mark(slot);
     edited();
+    return 0;
 }
 
 int gs_table_print(int slot, uint32_t tempo, int div, uint32_t strt, uint32_t end)
@@ -145,14 +194,59 @@ int gs_table_print(int slot, uint32_t tempo, int div, uint32_t strt, uint32_t en
     if (strt >= end)
         return -1;
     tempo = gs_tempo_clamp((int32_t)tempo);
-    put(slot, a.frames, strt, end, tempo - GS_TEMPO_BASE, div);
-    return 0;
+    return put(slot, a.frames, strt, end, tempo, div);
 }
 
 void gs_table_remove(int slot)
 {
     if (slot >= 1 && slot <= 127 && tab[slot].frames)
         put(slot, 0, 0, 0, 0, 0);
+}
+
+/* smpl_tempo_watch (mod.json): a mod (TempoSlice too) set the slot's tempo.
+ * The RAM copy reads it again, with frames cleared around it so the audio
+ * side sees no half entry, and the slot is marked: the trig path's cache,
+ * a VSP ratio and quiet voices follow (mark). UI task */
+void gs_tempo_watch(int32_t slot)
+{
+    uint32_t frames;
+    if (slot < 1 || slot > 127)
+        return;
+    frames = tab[slot].frames;
+    tab[slot].frames = 0;
+    tab[slot].tempo = shared_tempo((int)slot);
+    tab[slot].frames = frames;
+    mark((int)slot);
+}
+
+/* Migration of TempoSlice 1.0 data (design Proposal 6, decided
+ * 2026-12-21): after a project load, each slot whose 1.0 entry is valid
+ * for the audio it holds (1.0's check, gs_tempo for the TEMPO) and whose
+ * smpl_tempo is 0 gets smpl_tempo = gs_tempo + 3600. gs_tempo stays as it
+ * is and the project is not marked edited (smpl_slot_tempo_set marks
+ * nothing): a project left unsaved copies again at its next load, a saved
+ * one keeps both. Not while the core's store guard is on (extension fields
+ * take no writes); a slot whose audio is not there yet waits for it. A slot
+ * whose entry is saved again, or that gets another sample, drops out. UI
+ * task, from gs_table_cache_tick */
+static void migrate_tick(void)
+{
+    int i, waiting = 0;
+    if (!migrate_any || core_store_guarded())
+        return;
+    for (i = 1; i <= 127; i++) {
+        struct core_sample_audio a;
+        if (!migrate[i])
+            continue;
+        if (core_sample_slot_audio(i, &a) != 1) {
+            waiting = 1;
+            continue;
+        }
+        migrate[i] = 0;
+        if (legacy_valid(i, a.frames) && !smpl_slot_tempo(i))
+            smpl_slot_tempo_set(i, (uint32_t)legacy[i] + GS_TEMPO_BASE);   /* gs_tempo_watch follows */
+    }
+    migrate_any = waiting;
 }
 
 int gs_slot_grid(int slot, struct gs_grid *g, struct core_sample_audio *a)
@@ -234,6 +328,15 @@ static int fill(int slot)
 void gs_table_cache_tick(void)
 {
     int i;
+    static int guarded;
+    /* the guard lifting starts the extension a guarded load left out
+     * (core-ar2 0.36): read the table again, as at a load */
+    if (guarded && !core_store_guarded()) {
+        load();
+        mark_all();
+    }
+    guarded = core_store_guarded();
+    migrate_tick();
     for (i = 1; i <= 127; i++)
         if (marked[i] && fill(i))
             marked[i] = 0;
@@ -316,5 +419,9 @@ void gs_sample_slot(int32_t slot, int32_t how)
     (void)how;
     gs_detect_forget(slot);
     gs_table_remove(slot);
+    if (slot >= 1 && slot <= 127) {
+        migrate[slot] = 0;
+        tab[slot].tempo = shared_tempo((int)slot);   /* the core's reset of smpl_tempo */
+    }
     mark(slot);
 }
