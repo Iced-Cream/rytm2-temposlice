@@ -293,11 +293,18 @@ static int saved(void)
     return ed.printed != 0 && !unsaved();
 }
 
+/* the slot's sample has a tempo in smpl_tempo (a saved entry's, or one
+ * another mod set, 1.1). With no entry the editor opens on that TEMPO
+ * (sample tempo store design, Proposal 5); either way AUTO-DETECT keeps
+ * that TEMPO and only builds the list (decided 2026-12-21) */
+static int known_tempo;
+
 static void load_slot(int slot)
 {
-    uint32_t e = gs_table_find(slot);
+    uint32_t e = gs_table_find(slot), t = gs_table_tempo(slot);
     ed.slot = slot;
-    ed.tempo = e ? GS_ENTRY_TEMPO(e) : GS_TEMPO_DEFAULT;
+    known_tempo = t != 0;
+    ed.tempo = e ? GS_ENTRY_TEMPO(e) : t ? gs_tempo_clamp((int32_t)t) : GS_TEMPO_DEFAULT;
     ed.div = e ? gs_div_near(GS_ENTRY_DIV(e)) : GS_DIV_DEFAULT;   /* a dropped division: the nearest kept */
     ed.printed = e;
     if (!e || !gs_table_range(slot, &ed.p_strt, &ed.p_end))
@@ -342,12 +349,12 @@ void gs_editor_open(void)
     gs_editor_open_at(gs_current_slot());
 }
 
-/* the editor on slot. With AUTO-DETECT ticked, DETECT runs as it
- * opens whenever the slot has no kept list; it sets TEMPO to the top pick
- * only on a sample with no saved entry, and on a saved one only builds the
- * list (batch after GS67, decided 2026-12-07; replaces "only unsaved
- * samples"). An unsaved sample whose list is kept opens on its top pick, as
- * the DETECT would have set. */
+/* the editor on slot. With AUTO-DETECT ticked, DETECT runs as it opens
+ * whenever the slot has no kept list. It sets TEMPO to the top pick only
+ * when smpl_tempo has no tempo for the slot; with one (a saved entry's or
+ * another mod's) it only builds the list (batch after GS67, decided
+ * 2026-12-07; the tempo table, decided 2026-12-21). A sample with no tempo
+ * whose list is kept opens on its top pick, as the DETECT would have set. */
 void gs_editor_open_at(int slot)
 {
     struct core_sample_audio a;
@@ -373,11 +380,11 @@ void gs_editor_open_at(int slot)
     if (!gs_auto_detect())
         return;
     if (ed.flip) {
-        if (!ed.printed)
+        if (!known_tempo)
             top_pick();
         return;
     }
-    det_keep_tempo = ed.printed != 0;
+    det_keep_tempo = known_tempo;       /* a tempo in smpl_tempo stays: the list only */
     detect();
 }
 

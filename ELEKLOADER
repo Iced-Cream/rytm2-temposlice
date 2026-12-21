@@ -1,5 +1,7 @@
 # elekloader to build against: repo and branch (tools/build.sh).
-# Upstream main carries everything TempoSlice needs: core-ar2 0.34 or later
-# (the sample services) and smpl-machines 0.6 or later.
-repo https://github.com/elekloader/elekloader
-branch main
+# TempoSlice 1.1 needs smpl-machines 0.8 (the sample tempo table, placed on
+# request) and core-ar2 0.34 or later. Until smpl-machines 0.8 and the
+# toolchain's on-request storage are merged upstream, this names the branch
+# that carries them; it goes back to upstream main before 1.1 is released.
+repo https://github.com/Iced-Cream/elekloader
+branch smpl-machines-0.8-tempo

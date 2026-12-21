@@ -1,6 +1,6 @@
 {
  "id": "temposlice",
- "version": "1.0",
+ "version": "1.1",
  "title": "TempoSlice",
  "category": "Sampling",
  "license": "GPL-2.0-or-later",
@@ -85,6 +85,9 @@
    "bits": 1,
    "inline": false
   }
+ ],
+ "storage_requests": [
+  "smpl-machines:smpl_tempo"
  ],
  "pool_ids": {
   "smpl_machines": 1
@@ -174,14 +177,14 @@
    ]
   },
   {
-   "to": "smpl_tempo_srcs",
+   "to": "smpl_tempo_watch",
    "order": 50,
    "data": "00000000",
    "relocs": [
     [
      0,
      "abs32",
-     "sym:ts_slot_tempo",
+     "sym:gs_tempo_watch",
      0
     ]
    ]
